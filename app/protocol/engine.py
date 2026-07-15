@@ -42,7 +42,6 @@ class ProtocolEngine:
             if data:
                 for frame in self.parser.feed(data): self._handle(frame)
             now=time.monotonic()
-            # BLE 建链是异步的；连接完成后发送 HELLO，并按说明书每 3 秒重试。
             if not self.ready and self.transport.is_connected() and (not self._hello_sent_at or now-self._hello_sent_at>=3):
                 if self._hello_retries<3:
                     try:self.send_hello()

@@ -18,11 +18,11 @@ build/
 dist/
 *.spec
 
-# IDE and editor settings
+# IDE settings
 .vscode/
 .idea/
 
-# Runtime files
+# Logs and temporary transfer files
 *.log
 *.tmp
 *.part
