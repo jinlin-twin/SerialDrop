@@ -13,10 +13,13 @@ env/
 .coverage
 htmlcov/
 
-# PyInstaller output
+# PyInstaller output & local release archives
 build/
 dist/
 *.spec
+dist.rar
+dist.zip
+dist.7z
 
 # IDE settings
 .vscode/

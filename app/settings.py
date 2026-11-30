@@ -1,9 +1,37 @@
 from pathlib import Path
-import json,os
+import json
+import os
+import socket
+
+
 class SettingsStore:
-    DEFAULTS={"mode":"serial","port":"","baudrate":115200,"receive_dir":str(Path.home()/"Documents"/"HC08_Receive"),"auto_accept":True,"performance":"balanced","chunk_size":256,"window_size":2,"timeout":1.5,"max_retries":10,"ble_write_size":0,"ble_interval":5}
+    DEFAULTS = {
+        "device_name": socket.gethostname() or "Windows-PC",
+        "port": "",
+        "baudrate": 115200,
+        "bytesize": 8,
+        "parity": "N",
+        "stopbits": 1,
+        "flow_control": "none",
+        "performance": "rs232_standard",
+        "receive_dir": str(Path.home() / "Documents" / "SerialDrop_Receive"),
+        "auto_accept": False,
+    }
+
     def __init__(self):
-        root=Path(os.getenv("LOCALAPPDATA",Path.home()/"AppData"/"Local"))/"HC08FileTransfer"; root.mkdir(parents=True,exist_ok=True); self.path=root/"settings.json"; self.data=dict(self.DEFAULTS)
-        try:self.data.update(json.loads(self.path.read_text(encoding="utf-8")))
-        except (OSError,ValueError):pass
-    def save(self):self.path.write_text(json.dumps(self.data,ensure_ascii=False,indent=2),encoding="utf-8")
+        root = Path(os.getenv("LOCALAPPDATA", Path.home() / "AppData" / "Local")) / "SerialDrop"
+        root.mkdir(parents=True, exist_ok=True)
+        self.path = root / "settings.json"
+        self.data = dict(self.DEFAULTS)
+        try:
+            loaded = json.loads(self.path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                self.data.update(loaded)
+        except (OSError, ValueError):
+            pass
+
+    def save(self):
+        try:
+            self.path.write_text(json.dumps(self.data, ensure_ascii=False, indent=2), encoding="utf-8")
+        except OSError:
+            pass
