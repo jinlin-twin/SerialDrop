@@ -435,6 +435,9 @@ class ProtocolEngine:
                 for key in list(self.pending):
                     if key[0] == frame.transfer_id and key[1] <= frame.ack:
                         del self.pending[key]
+        elif frame.type == MessageType.BOARD_ACK:
+            with self._pending_lock:
+                self.pending.pop((frame.transfer_id, frame.ack), None)
 
         for handler in list(self.handlers):
             try:

@@ -7,8 +7,9 @@ from pathlib import Path
 
 import pytest
 
+from app.board import BoardManager
 from app.constants import MessageType
-from app.models import AppState, IncomingFileOffer, IncomingPairRequest, PairState
+from app.models import AppState, BoardMessage, IncomingFileOffer, IncomingPairRequest, PairState
 from app.protocol.cobs_codec import decode as cobs_decode, encode as cobs_encode
 from app.protocol.engine import ProtocolEngine
 from app.protocol.frame import Frame
@@ -393,3 +394,153 @@ def test_resume_and_retransmission_recovery(tmp_path: Path):
         eb.stop()
         ta.disconnect()
         tb.disconnect()
+
+
+def test_board_post_and_delivery_ack():
+    ta, tb, ea, eb = make_pair_engines()
+    try:
+        pair_two(ea, eb)
+        ba = BoardManager(device_name="PC-A")
+        bb = BoardManager(device_name="PC-B")
+        ba.attach_engine(ea)
+        bb.attach_engine(eb)
+
+        delivered: list[int] = []
+        ba.on_message_delivered = lambda mid: delivered.append(mid)
+
+        msg_a = ba.post_text("你好，测试一条短留言！\n第二行内容。")
+        assert wait_until(lambda: len(bb.messages) == 1 and msg_a.msg_id in delivered)
+        assert bb.messages[0].text == "你好，测试一条短留言！\n第二行内容。"
+        assert bb.messages[0].sender == "PC-A"
+        assert bb.messages[0].is_local is False
+        assert ba.messages[0].delivered is True
+
+        msg_b = bb.post_text("收到！这边回复一条。")
+        assert wait_until(lambda: len(ba.messages) == 2 and ba.messages[1].text == "收到！这边回复一条。")
+        assert wait_until(lambda: bb.messages[-1].msg_id == msg_b.msg_id and bb.messages[-1].delivered is True)
+    finally:
+        ea.stop()
+        eb.stop()
+        ta.disconnect()
+        tb.disconnect()
+
+
+def test_board_long_text_chunking_and_retransmit():
+    ta, tb, ea, eb = make_pair_engines(drop_rate=0.0, corrupt_once=True, timeout=0.25)
+    try:
+        pair_two(ea, eb)
+        ba = BoardManager(device_name="PC-A")
+        bb = BoardManager(device_name="PC-B")
+        ba.attach_engine(ea)
+        bb.attach_engine(eb)
+
+        long_text = "串口公共留言板长文本分片与重传测试-0123456789\n" * 160
+        assert len(long_text.encode("utf-8")) > 6000
+
+        delivered: list[int] = []
+        ba.on_message_delivered = lambda mid: delivered.append(mid)
+        ta.drop_next_data_frames = 2
+
+        sent = ba.post_text(long_text)
+        assert wait_until(lambda: len(bb.messages) == 1 and sent.msg_id in delivered, timeout=12.0)
+        assert bb.messages[0].text == long_text
+    finally:
+        ea.stop()
+        eb.stop()
+        ta.disconnect()
+        tb.disconnect()
+
+
+def test_board_delete_and_clear_sync():
+    ta, tb, ea, eb = make_pair_engines()
+    try:
+        pair_two(ea, eb)
+        ba = BoardManager(device_name="PC-A")
+        bb = BoardManager(device_name="PC-B")
+        ba.attach_engine(ea)
+        bb.attach_engine(eb)
+
+        m1 = ba.post_text("第一条留言")
+        m2 = bb.post_text("第二条留言")
+        assert wait_until(lambda: len(ba.messages) == 2 and len(bb.messages) == 2)
+
+        # 单条删除双机同步
+        ba.delete_message(m1.msg_id)
+        assert wait_until(lambda: len(ba.messages) == 1 and len(bb.messages) == 1)
+        assert bb.messages[0].msg_id == m2.msg_id
+
+        # 抓取一次清屏帧模拟重复重传
+        captured_clear = []
+        orig_send = ea.send
+
+        def spy_send(frame, track=False):
+            if frame.type == MessageType.BOARD_CLEAR:
+                captured_clear.append(frame)
+            return orig_send(frame, track=track)
+
+        ea.send = spy_send
+        ba.clear_board()
+        assert wait_until(lambda: len(ba.messages) == 0 and len(bb.messages) == 0 and len(captured_clear) == 1)
+
+        # 清屏后再发一条新留言，然后重放旧 BOARD_CLEAR，验证幂等不误删新留言
+        m3 = ba.post_text("清屏后的新留言")
+        assert wait_until(lambda: len(bb.messages) == 1 and bb.messages[0].msg_id == m3.msg_id)
+        bb.handle_frame(captured_clear[0])
+        assert len(bb.messages) == 1 and bb.messages[0].text == "清屏后的新留言"
+    finally:
+        ea.stop()
+        eb.stop()
+        ta.disconnect()
+        tb.disconnect()
+
+
+def test_board_concurrent_with_file_transfer(tmp_path: Path):
+    ta, tb, ea, eb = make_pair_engines(timeout=0.3)
+    try:
+        pair_two(ea, eb)
+        ba = BoardManager(device_name="PC-A")
+        bb = BoardManager(device_name="PC-B")
+        ba.attach_engine(ea)
+        bb.attach_engine(eb)
+
+        src = tmp_path / "big_concurrent.bin"
+        raw = os.urandom(96000)
+        src.write_bytes(raw)
+        recv_dir = tmp_path / "recv"
+
+        ma = TransferManager(ea, tmp_path / "a_recv", auto_accept=True)
+        mb = TransferManager(eb, recv_dir, auto_accept=True)
+
+        ma.send_path(src)
+        assert wait_until(lambda: ma.current and ma.current.state == AppState.SENDING)
+
+        # 在文件传输进行中并发互发文本留言
+        ba.post_text("文件正在发送中，这是留言板消息！")
+        bb.post_text("收到，文件传输中也可以聊文本。")
+
+        assert wait_until(
+            lambda: ma.current.state == AppState.COMPLETED
+            and mb.current.state == AppState.COMPLETED
+            and len(bb.messages) >= 2
+            and len(ba.messages) >= 2,
+            timeout=15.0,
+        )
+        saved = recv_dir / "big_concurrent.bin"
+        assert saved.exists() and saved.read_bytes() == raw
+        assert any("文件正在发送中" in m.text for m in bb.messages)
+        assert any("也可以聊文本" in m.text for m in ba.messages)
+    finally:
+        ea.stop()
+        eb.stop()
+        ta.disconnect()
+        tb.disconnect()
+
+
+def test_board_ephemeral_on_restart():
+    b1 = BoardManager(device_name="PC-A")
+    b1.messages.append(BoardMessage(1, "PC-A", "重启前消息", "12:00:00", True))
+    assert len(b1.messages) == 1
+    # 模拟重启：重新创建 BoardManager，内存中为空
+    b2 = BoardManager(device_name="PC-A")
+    assert b2.messages == []
+

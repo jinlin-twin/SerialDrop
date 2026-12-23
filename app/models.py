@@ -102,3 +102,14 @@ class PreparedFile:
     sha256: str
     temporary: bool = False
     is_dir_zip: bool = False
+
+
+@dataclass
+class BoardMessage:
+    msg_id: int
+    sender: str
+    text: str
+    timestamp: str
+    is_local: bool
+    delivered: bool = True
+    failed: bool = False

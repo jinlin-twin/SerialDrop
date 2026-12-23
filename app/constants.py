@@ -4,6 +4,7 @@ PROTOCOL_VERSION = 1
 HEADER_LEN = 20
 MAX_FRAME_SIZE = 4096
 MAX_CONTROL_SIZE = 8192
+MAX_BOARD_TEXT_BYTES = 64 * 1024
 
 
 class MessageType(IntEnum):
@@ -25,6 +26,11 @@ class MessageType(IntEnum):
     BUSY = 0x19
     ERROR = 0x1A
     KEEPALIVE_ACK = 0x1B
+
+    BOARD_POST = 0x20
+    BOARD_DELETE = 0x21
+    BOARD_CLEAR = 0x22
+    BOARD_ACK = 0x23
 
 
 class FrameFlags(IntFlag):
