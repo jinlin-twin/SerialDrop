@@ -52,6 +52,41 @@ QToolTip {
     font-size: 12px;
 }
 
+/* ==================== Context Menus (QMenu) ==================== */
+QMenu {
+    background-color: #FFFFFF;
+    color: #0F172A;
+    border: 1px solid #CBD5E1;
+    border-radius: 10px;
+    padding: 5px;
+    font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif;
+    font-size: 12.5px;
+}
+
+QMenu::item {
+    background-color: transparent;
+    color: #1E293B;
+    padding: 6px 26px 6px 12px;
+    border-radius: 6px;
+    margin: 1px 0px;
+}
+
+QMenu::item:selected {
+    background-color: #EFF6FF;
+    color: #1D4ED8;
+}
+
+QMenu::item:disabled {
+    color: #94A3B8;
+    background-color: transparent;
+}
+
+QMenu::separator {
+    height: 1px;
+    background-color: #EEF2F7;
+    margin: 4px 8px;
+}
+
 /* ==================== Sidebar & Top Bar ==================== */
 QFrame#Sidebar {
     background-color: #F1F5FA;

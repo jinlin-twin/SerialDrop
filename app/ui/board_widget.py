@@ -4,6 +4,7 @@ from PyQt6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QMenu,
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
@@ -35,7 +36,7 @@ class BoardMessageCard(QWidget):
             outer.setContentsMargins(0, 0, 42, 0)
         outer.setSpacing(0)
 
-        bubble = QFrame()
+        bubble = QFrame(self)
         bubble.setObjectName("BoardCardLocal" if msg.is_local else "BoardCardRemote")
         bubble.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
 
@@ -46,29 +47,28 @@ class BoardMessageCard(QWidget):
         head = QHBoxLayout()
         head.setSpacing(8)
 
-        avatar = QLabel("本" if msg.is_local else "对")
+        avatar = QLabel("本" if msg.is_local else "对", bubble)
         avatar.setObjectName("BoardAvatarLocal" if msg.is_local else "BoardAvatarRemote")
         avatar.setFixedSize(22, 22)
         avatar.setAlignment(Qt.AlignmentFlag.AlignCenter)
         head.addWidget(avatar)
 
         prefix = "本机" if msg.is_local else "对方"
-        sender_lbl = QLabel(f"{prefix} · {msg.sender}")
+        sender_lbl = QLabel(f"{prefix} · {msg.sender}", bubble)
         sender_lbl.setObjectName("BoardSenderLocal" if msg.is_local else "BoardSenderRemote")
         head.addWidget(sender_lbl)
 
-        time_lbl = QLabel(msg.timestamp)
+        time_lbl = QLabel(msg.timestamp, bubble)
         time_lbl.setStyleSheet("color: #94A3B8; font-size: 11.5px;")
         head.addWidget(time_lbl)
 
-        self.state_lbl = QLabel("")
+        self.state_lbl = QLabel("", bubble)
         self.state_lbl.setStyleSheet("font-size: 11px; color: #64748B;")
         head.addWidget(self.state_lbl)
-        self._refresh_state()
 
         head.addStretch()
 
-        self.copy_btn = QPushButton("复制")
+        self.copy_btn = QPushButton("复制", bubble)
         self.copy_btn.setObjectName("BoardActionBtn")
         self.copy_btn.setIcon(make_icon("copy", size=13, color="#64748B", stroke=1.9))
         self.copy_btn.setIconSize(QSize(13, 13))
@@ -76,7 +76,7 @@ class BoardMessageCard(QWidget):
         self.copy_btn.clicked.connect(self._copy_text)
         head.addWidget(self.copy_btn)
 
-        self.del_btn = QPushButton("删除")
+        self.del_btn = QPushButton("删除", bubble)
         self.del_btn.setObjectName("BoardDeleteBtn")
         self.del_btn.setIcon(make_icon("trash", size=13, color="#94A3B8", stroke=1.9))
         self.del_btn.setIconSize(QSize(13, 13))
@@ -86,17 +86,40 @@ class BoardMessageCard(QWidget):
 
         layout.addLayout(head)
 
-        body_lbl = QLabel(msg.text)
+        body_lbl = QLabel(msg.text, bubble)
         body_lbl.setWordWrap(True)
         body_lbl.setTextFormat(Qt.TextFormat.PlainText)
         body_lbl.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         body_lbl.setTextInteractionFlags(
             Qt.TextInteractionFlag.TextSelectableByMouse | Qt.TextInteractionFlag.TextSelectableByKeyboard
         )
+        body_lbl.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        body_lbl.customContextMenuRequested.connect(lambda pos, lbl=body_lbl: self._show_body_menu(lbl, pos))
         body_lbl.setStyleSheet("color: #0F172A; font-size: 13.5px; padding: 1px 0 0 30px;")
         layout.addWidget(body_lbl)
 
         outer.addWidget(bubble)
+        self._refresh_state()
+
+    def _show_body_menu(self, lbl: QLabel, pos):
+        menu = QMenu(lbl)
+        menu.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
+        menu.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        selected = lbl.selectedText()
+        act_copy_sel = menu.addAction("复制选中文本")
+        act_copy_sel.setEnabled(bool(selected))
+        act_copy_all = menu.addAction("复制整条留言")
+        menu.addSeparator()
+        act_sel_all = menu.addAction("全选内容")
+        chosen = menu.exec(lbl.mapToGlobal(pos))
+        if chosen is act_copy_sel and selected:
+            cb = QApplication.clipboard()
+            if cb is not None:
+                cb.setText(selected)
+        elif chosen is act_copy_all:
+            self._copy_text()
+        elif chosen is act_sel_all:
+            lbl.setSelection(0, len(lbl.text()))
 
     def hasHeightForWidth(self) -> bool:
         return True
@@ -251,6 +274,8 @@ class BoardPanel(QWidget):
         self.input_edit.setObjectName("ComposerEdit")
         self.input_edit.setFixedHeight(66)
         self.input_edit.setPlaceholderText("输入要发送给对方的文本、命令或链接（Ctrl+Enter 快捷发送，Enter 换行）…")
+        self.input_edit.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.input_edit.customContextMenuRequested.connect(self._show_input_menu)
         self.input_edit.textChanged.connect(self._update_composer_state)
         self.input_edit.installEventFilter(self)
         comp_layout.addWidget(self.input_edit)
@@ -363,6 +388,46 @@ class BoardPanel(QWidget):
         self.send_btn.setIcon(
             make_icon("send", size=14, color="#FFFFFF" if self.send_btn.isEnabled() else "#94A3B8", stroke=2.0)
         )
+
+    def _show_input_menu(self, pos):
+        ed = self.input_edit
+        menu = QMenu(ed)
+        menu.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
+        menu.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        has_sel = ed.textCursor().hasSelection()
+        has_text = bool(ed.toPlainText())
+        act_undo = menu.addAction("撤销")
+        act_undo.setEnabled(ed.document().isUndoAvailable())
+        act_redo = menu.addAction("重做")
+        act_redo.setEnabled(ed.document().isRedoAvailable())
+        menu.addSeparator()
+        act_cut = menu.addAction("剪切")
+        act_cut.setEnabled(has_sel)
+        act_copy = menu.addAction("复制")
+        act_copy.setEnabled(has_sel)
+        act_paste = menu.addAction("粘贴")
+        act_paste.setEnabled(ed.canPaste())
+        menu.addSeparator()
+        act_sel_all = menu.addAction("全选")
+        act_sel_all.setEnabled(has_text)
+        act_clear = menu.addAction("清空输入")
+        act_clear.setEnabled(has_text)
+
+        chosen = menu.exec(ed.mapToGlobal(pos))
+        if chosen is act_undo:
+            ed.undo()
+        elif chosen is act_redo:
+            ed.redo()
+        elif chosen is act_cut:
+            ed.cut()
+        elif chosen is act_copy:
+            ed.copy()
+        elif chosen is act_paste:
+            ed.paste()
+        elif chosen is act_sel_all:
+            ed.selectAll()
+        elif chosen is act_clear:
+            ed.clear()
 
     def _emit_post(self):
         text = self.input_edit.toPlainText()

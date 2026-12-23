@@ -106,6 +106,7 @@ def test_fallback_to_main_branch_ahead_and_update():
 
 
 def test_rate_limit_and_network_error():
+    # 所有通道均被限流时返回清晰错误
     limited = check_for_updates(current_version="2.1.0", fetcher=lambda _u: (403, "rate limit"))
     assert limited.status == UpdateStatus.ERROR
     assert "限流" in limited.error
@@ -116,6 +117,61 @@ def test_rate_limit_and_network_error():
     offline = check_for_updates(current_version="2.1.0", fetcher=boom)
     assert offline.status == UpdateStatus.ERROR
     assert "无法连接到 GitHub" in offline.error
+
+
+def test_rate_limit_fallback_to_releases_atom_and_expanded_assets():
+    atom_xml = """<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Release notes from SerialDrop</title>
+  <entry>
+    <id>tag:github.com,2008:Repository/12345/v2.2.0</id>
+    <updated>2026-12-23T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/jinlin-twin/SerialDrop/releases/tag/v2.2.0"/>
+    <title>SerialDrop v2.2.0</title>
+    <content type="html">&lt;p&gt;修复匿名限流与留言板右键菜单&lt;/p&gt;</content>
+  </entry>
+</feed>"""
+    assets_html = (
+        '<a href="/jinlin-twin/SerialDrop/releases/download/v2.2.0/SerialDrop-v2.2.0-win64.zip">'
+        "SerialDrop-v2.2.0-win64.zip</a>"
+    )
+
+    def fake_fetch(url: str):
+        if "api.github.com" in url:
+            return 403, '{"message":"API rate limit exceeded"}'
+        if url.endswith("/releases.atom"):
+            return 200, atom_xml
+        if url.endswith("/releases/expanded_assets/v2.2.0"):
+            return 200, assets_html
+        raise AssertionError(f"Unexpected URL: {url}")
+
+    res = check_for_updates(current_version="2.1.0", fetcher=fake_fetch)
+    assert res.status == UpdateStatus.UPDATE_AVAILABLE
+    assert res.latest_version == "2.2.0"
+    assert res.source == "release"
+    assert res.published_at == "2026-12-23"
+    assert res.asset_name == "SerialDrop-v2.2.0-win64.zip"
+    assert res.download_url == "https://github.com/jinlin-twin/SerialDrop/releases/download/v2.2.0/SerialDrop-v2.2.0-win64.zip"
+    assert "修复匿名限流" in res.release_notes
+
+
+def test_rate_limit_fallback_to_raw_main_when_no_atom_release():
+    def fake_fetch(url: str):
+        if "api.github.com" in url:
+            return 403, "rate limit"
+        if url.endswith("/releases.atom"):
+            return 200, '<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"></feed>'
+        if url.endswith("/app/__init__.py"):
+            return 200, '__version__ = "2.2.0"\n'
+        if url.endswith("/CHANGELOG.md"):
+            return 200, "## 2.2.0 - 2026-12-23\n- 新版本说明\n"
+        raise AssertionError(f"Unexpected URL: {url}")
+
+    res = check_for_updates(current_version="2.1.0", fetcher=fake_fetch)
+    assert res.status == UpdateStatus.UPDATE_AVAILABLE
+    assert res.latest_version == "2.2.0"
+    assert res.source == "main"
+    assert "新版本说明" in res.release_notes
 
 
 def test_download_update_file_progress_and_cancel(tmp_path: Path):

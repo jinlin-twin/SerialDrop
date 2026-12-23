@@ -30,6 +30,8 @@ dist.7z
 *.tmp
 *.part
 *.part.meta.json
+传输文件/
+SerialDrop_Receive/
 
 # Operating system files
 .DS_Store

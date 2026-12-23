@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from enum import Enum
+import html
 from pathlib import Path
 import json
 import os
@@ -10,6 +11,7 @@ import sys
 import threading
 import urllib.error
 import urllib.request
+import xml.etree.ElementTree as ET
 import zipfile
 from typing import Callable
 
@@ -143,18 +145,117 @@ def _make_status_result(
     )
 
 
+def _strip_html(raw: str) -> str:
+    text = re.sub(r"(?i)<br\s*/?>", "\n", raw)
+    text = re.sub(r"(?i)</(p|div|li|h[1-6]|tr)>", "\n", text)
+    text = re.sub(r"(?i)<li[^>]*>", "- ", text)
+    text = re.sub(r"<[^>]+>", "", text)
+    text = html.unescape(text)
+    lines = [ln.rstrip() for ln in text.splitlines()]
+    return "\n".join(lines).strip()
+
+
+def _parse_release_atom(xml_text: str, repo_url: str) -> tuple[str, str, str, str, str] | None:
+    """解析 GitHub releases.atom，返回 (tag, title, notes, published_date, page_url)。"""
+    try:
+        root = ET.fromstring(xml_text)
+    except ET.ParseError:
+        return None
+    ns = {"a": "http://www.w3.org/2005/Atom"}
+    entry = root.find("a:entry", ns)
+    if entry is None:
+        return None
+
+    page_url = ""
+    link_el = entry.find("a:link", ns)
+    if link_el is not None:
+        page_url = str(link_el.attrib.get("href") or "").strip()
+    if page_url.startswith("/"):
+        page_url = f"https://github.com{page_url}"
+
+    tag = ""
+    if "/releases/tag/" in page_url:
+        tag = page_url.rsplit("/releases/tag/", 1)[-1].split("?", 1)[0].strip("/")
+    if not tag:
+        id_el = entry.find("a:id", ns)
+        if id_el is not None and id_el.text:
+            tag = id_el.text.strip().rsplit("/", 1)[-1]
+    if not tag:
+        return None
+
+    title_el = entry.find("a:title", ns)
+    title = (title_el.text or "").strip() if title_el is not None else tag
+    updated_el = entry.find("a:updated", ns)
+    published = (updated_el.text or "").strip()[:10] if updated_el is not None else ""
+    content_el = entry.find("a:content", ns)
+    notes = _strip_html(content_el.text or "") if content_el is not None else ""
+    return tag, title or tag, notes, published, page_url or f"{repo_url}/releases/tag/{tag}"
+
+
+def _pick_asset_from_expanded_html(html_text: str, repo: str, tag: str) -> tuple[str, str]:
+    pattern = re.compile(
+        rf'href="(/[^"\s]+/releases/download/{re.escape(tag)}/([^"/?#]+))"',
+        flags=re.IGNORECASE,
+    )
+    found: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for match in pattern.finditer(html_text):
+        rel_url, raw_name = match.group(1), match.group(2)
+        name = html.unescape(raw_name)
+        if name in seen:
+            continue
+        seen.add(name)
+        found.append({"name": name, "browser_download_url": f"https://github.com{rel_url}"})
+    return _pick_windows_asset(found)
+
+
+def _check_release_via_web(
+    fetch: Fetcher,
+    current_version: str,
+    repo: str,
+    repo_url: str,
+) -> UpdateCheckResult | None:
+    """免 GitHub REST API 限流的 Release 降级查询：通过 releases.atom + expanded_assets 获取最新版本与附件。"""
+    code, body = fetch(f"{repo_url}/releases.atom")
+    if code != 200 or not body.strip():
+        return None
+    parsed = _parse_release_atom(body, repo_url)
+    if parsed is None:
+        return None
+    tag, title, notes, published, page_url = parsed
+    asset_name, download_url = "", ""
+    try:
+        acode, abody = fetch(f"{repo_url}/releases/expanded_assets/{tag}")
+        if acode == 200 and abody:
+            asset_name, download_url = _pick_asset_from_expanded_html(abody, repo, tag)
+    except Exception:
+        pass
+    return _make_status_result(
+        current_version=current_version,
+        latest_version=tag,
+        page_url=page_url,
+        source="release",
+        release_title=title,
+        release_notes=notes,
+        published_at=published,
+        download_url=download_url,
+        asset_name=asset_name,
+    )
+
+
 def check_for_updates(
     current_version: str = __version__,
     repo: str = GITHUB_REPO,
     timeout: float = 8.0,
     fetcher: Fetcher | None = None,
 ) -> UpdateCheckResult:
-    """查询 GitHub 仓库最新版本号（依次检查 Releases -> Tags -> main 分支源码版本）。"""
+    """查询 GitHub 仓库最新版本号（依次检查 Releases API -> 免限流 Releases Atom -> Tags -> main 分支源码）。"""
     repo_url = f"https://github.com/{repo}"
     fetch = fetcher if fetcher is not None else (lambda url: _default_fetcher(url, timeout))
+    api_rate_limited = False
 
     try:
-        # 1. 优先查询 GitHub Latest Release
+        # 1. 优先查询 GitHub Latest Release API
         code, body = fetch(f"https://api.github.com/repos/{repo}/releases/latest")
         if code == 200:
             data = json.loads(body)
@@ -174,12 +275,7 @@ def check_for_updates(
                     asset_name=asset_name,
                 )
         elif code in (403, 429):
-            return UpdateCheckResult(
-                status=UpdateStatus.ERROR,
-                current_version=current_version.lstrip("vV"),
-                page_url=repo_url,
-                error="GitHub 接口请求过于频繁（触发匿名限流），请稍后再试或直接访问仓库查看。",
-            )
+            api_rate_limited = True
         elif code != 404:
             return UpdateCheckResult(
                 status=UpdateStatus.ERROR,
@@ -188,31 +284,33 @@ def check_for_updates(
                 error=f"查询 GitHub Release 失败（HTTP {code}），请稍后重试。",
             )
 
-        # 2. 尚未发布 Release 时，降级查询 Git Tags
-        code, body = fetch(f"https://api.github.com/repos/{repo}/tags?per_page=10")
-        if code == 200:
-            tags = json.loads(body)
-            if isinstance(tags, list) and tags:
-                names = [str(t.get("name") or "").strip() for t in tags if isinstance(t, dict) and t.get("name")]
-                if names:
-                    best = max(names, key=parse_version)
-                    return _make_status_result(
-                        current_version=current_version,
-                        latest_version=best,
-                        page_url=f"{repo_url}/releases/tag/{best}",
-                        source="tag",
-                        release_title=best,
-                        release_notes="该版本以 Git 标签形式发布，可前往仓库页面查看详情或拉取源码。",
-                    )
-        elif code in (403, 429):
-            return UpdateCheckResult(
-                status=UpdateStatus.ERROR,
-                current_version=current_version.lstrip("vV"),
-                page_url=repo_url,
-                error="GitHub 接口请求过于频繁（触发匿名限流），请稍后再试或直接访问仓库查看。",
-            )
+        # 1b. 若 API 触发匿名限流（如共享出口 IP / 代理），自动改用免限流的 releases.atom + expanded_assets
+        if api_rate_limited:
+            web_res = _check_release_via_web(fetch, current_version, repo, repo_url)
+            if web_res is not None:
+                return web_res
 
-        # 3. 既无 Release 也无 Tag 时，降级读取 main 分支源码中的 __version__
+        # 2. 尚未发布 Release 且未被限流时，降级查询 Git Tags
+        if not api_rate_limited:
+            code, body = fetch(f"https://api.github.com/repos/{repo}/tags?per_page=10")
+            if code == 200:
+                tags = json.loads(body)
+                if isinstance(tags, list) and tags:
+                    names = [str(t.get("name") or "").strip() for t in tags if isinstance(t, dict) and t.get("name")]
+                    if names:
+                        best = max(names, key=parse_version)
+                        return _make_status_result(
+                            current_version=current_version,
+                            latest_version=best,
+                            page_url=f"{repo_url}/releases/tag/{best}",
+                            source="tag",
+                            release_title=best,
+                            release_notes="该版本以 Git 标签形式发布，可前往仓库页面查看详情或拉取源码。",
+                        )
+            elif code in (403, 429):
+                api_rate_limited = True
+
+        # 3. 降级读取 main 分支源码中的 __version__（raw.githubusercontent.com 无 60次/h API 限流）
         code, body = fetch(f"https://raw.githubusercontent.com/{repo}/main/app/__init__.py")
         if code == 200:
             match = _VERSION_RE.search(body)
@@ -233,6 +331,14 @@ def check_for_updates(
                     release_title=f"v{latest_ver.lstrip('vV')}",
                     release_notes=notes or "仓库当前尚未发布 Release 安装包，可前往 GitHub 查看最新源码。",
                 )
+
+        if api_rate_limited:
+            return UpdateCheckResult(
+                status=UpdateStatus.ERROR,
+                current_version=current_version.lstrip("vV"),
+                page_url=repo_url,
+                error="GitHub 接口请求过于频繁（触发匿名限流），且备用通道暂不可用，请稍后再试或直接访问仓库查看。",
+            )
 
         return UpdateCheckResult(
             status=UpdateStatus.ERROR,
@@ -510,7 +616,11 @@ try {{
 def launch_updater_script(script_path: Path):
     flags = 0
     if sys.platform.startswith("win"):
-        flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        flags = (
+            getattr(subprocess, "DETACHED_PROCESS", 0)
+            | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+            | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        )
     subprocess.Popen(
         [
             "powershell.exe",
