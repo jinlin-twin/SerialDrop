@@ -1,55 +1,60 @@
-# RS-232 串口快传 (SerialDrop)
+<div align="center">
 
-一款面向 **Windows 10 / 11 双电脑通过 USB 转 RS-232 串口直连互传文件** 的桌面图形工具。  
-在开源项目 [`shuowang0217/HC08FileTransfer`](https://github.com/shuowang0217/HC08FileTransfer) 的协议与架构基础上改造而来：移除蓝牙模块耦合与限速，新增 **类蓝牙双机配对握手、接收弹窗确认与自定义保存目录、双机公共留言板、GitHub 自动检查与一键原地更新、心跳保活与多文件队列发送**，并采用双栏现代桌面风格 PyQt6 界面。
+# SerialDrop (RS-232 File Transfer)
 
-## 核心特性
+**AirDrop-like file transfer & live message board between two Windows PCs over a USB-to-RS232 serial cable.**
 
-- **完整串口参数配置**：支持扫描/刷新 COM 口、下拉选择标准波特率（9600 ~ 1500000）、数据位、校验位、停止位及硬件/软件流控，并在侧边栏实时展示双机 RS-232 链路状态。
-- **类蓝牙配对体验**：
-  - 打开串口进入待命监听状态；
-  - 任一方点击「发起连接请求」；
-  - 对端弹出「收到串口连接请求」对话框展示发起方名称，点击「同意连接」或「拒绝连接」；
-  - 配对期间支持心跳保活与随时「断开配对」。
-- **类蓝牙接收确认与可选保存位置**：
-  - 收到对端发送的文件/文件夹请求时，接收端弹窗展示名称、大小、SHA-256 指纹，可**临时更改本次保存路径**、勾选**本次连接自动接收后续文件**或设为长期默认目录。
-- **GitHub 检查更新与一键原地升级**：
-  - 界面内置「检查更新」按钮，自动向 `jinlin-twin/SerialDrop` 查询最新版本（优先检查 Releases，自动降级检查 Tags 与 `main` 分支源码版本）；
-  - 打包版检测到包含 `.zip`/`.exe` 的 Release 后，支持**应用内下载并带进度条展示、自动删除替换当前目录旧版 `SerialDrop.exe` 与 `_internal` 并重启新版**（用户配置保存在 `%LOCALAPPDATA%\SerialDrop`，升级不丢失）。
-- **双机公共留言板（独立文本通道）**：
-  - 支持在两台电脑之间实时互发文本、链接、命令或备注，走独立协议通道，**可在文件传输进行中并发收发**；
-  - 支持长文本自动分片与可靠送达确认、一键复制、划词选择、**单条删除与一键清空（双机同步）**；
-  - **纯内存保存，每次重启软件自动清空**，不向磁盘写入留言记录。
-- **可靠传输保障**：
-  - COBS 帧定界 + 20 字节帧头 + CRC32 帧校验 + 滑动窗口重传（低波特率自动调整超时阈值）；
-  - **文件夹自动打包并在接收端自动解压还原为同名文件夹**、断点续传（`.part` + `.meta.json`）、全文件 SHA-256 完整性校验；
-  - 支持拖放文件/文件夹、多文件队列连传、双端同时发送自动协商排队、USB 串口异常掉线即时检测。
+[![Release](https://img.shields.io/github/v/release/jinlin-twin/SerialDrop?style=flat-square&color=2563EB)](https://github.com/jinlin-twin/SerialDrop/releases/latest)
+[![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-059669?style=flat-square)](https://github.com/jinlin-twin/SerialDrop/releases/latest)
+[![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square)](https://www.python.org/)
+[![UI](https://img.shields.io/badge/UI-PyQt6-41CD52?style=flat-square)](https://pypi.org/project/PyQt6/)
 
-## ⚠️ 硬件接线重要说明
+**English** | [简体中文](README.zh-CN.md)
 
-两台 Windows 电脑各插一根 **USB 转 RS-232 串口线** 连接时，**不能使用直连线直接公对公硬接**，中间必须使用 **交叉串口线（Null-Modem / DB9 母对母交叉线）**，确保信号线满足：
-- **A 端 TXD ↔ B 端 RXD**
-- **A 端 RXD ↔ B 端 TXD**
-- **A 端 GND ↔ B 端 GND**
+</div>
 
-> 两台电脑的波特率、数据位、校验位、停止位必须保持一致（推荐默认 `115200, 8, N, 1`）。
+---
 
-## 使用步骤
+SerialDrop is a lightweight, offline Windows desktop tool for **air-gapped or dual-PC file sharing over RS-232 / USB-to-Serial cables** — no network, Wi-Fi, or USB flash drive required. Built on top of [`HC08FileTransfer`](https://github.com/shuowang0217/HC08FileTransfer) with Bluetooth BLE limits removed and redesigned for high-speed RS-232 reliability.
 
-1. **双机部署**：将打包好的 `dist\SerialDrop` 整个文件夹分别拷贝到两台 Windows 电脑（无需安装 Python），双击运行 `SerialDrop.exe`；或源码运行 `.\run.ps1`。
-2. **① 打开串口待命**：两台电脑分别选择各自的 COM 口与一致的波特率，点击「打开串口（开启监听）」。
-3. **② 配对连接**：其中一台点击「发起连接请求」，另一台弹出连接请求窗口后点击「同意连接」。
-4. **③ 选择并互传文件**：配对成功后，拖入或点击「选择文件 / 选择文件夹」并点击「开始发送」；接收端弹出确认窗，可选择本次文件保存地址并点击「接受并保存」。
+![SerialDrop UI Preview](docs/preview.png)
 
-## 开发环境运行与打包
+## Features
+
+- **Bluetooth-like Pairing**: Open COM port to listen, send a 1-click connection request, accept/reject on the peer PC, with live keepalive and hot-unplug detection.
+- **Interactive File & Folder Transfer**: Drag-and-drop multi-file queue, receiver confirmation dialog with custom save path, session auto-accept, and automatic folder zip/unzip.
+- **Reliable Serial Protocol**: COBS framing + CRC32 + sliding-window retransmission, adaptive low-baudrate timeouts, resume support (`.part`), and end-to-end SHA-256 verification.
+- **Shared Ephemeral Message Board**: Send text, commands, or snippets concurrently during file transfers; synced delete/clear across both PCs; memory-only (auto-clears on restart).
+- **In-App GitHub Auto-Updater**: Check for new releases directly from the UI and perform safe in-place updates for packaged `.exe` builds.
+
+## Hardware Wiring (Important)
+
+Connect two Windows PCs using two USB-to-RS232 adapters joined by a **Null-Modem (crossover) cable** — do **not** use a straight-through cable:
+
+| PC A | Connection | PC B |
+| :--- | :---: | :--- |
+| **TXD** | ↔ | **RXD** |
+| **RXD** | ↔ | **TXD** |
+| **GND** | ↔ | **GND** |
+
+> Both PCs must use the same serial settings (default: `115200, 8, N, 1`).
+
+## Quick Start
+
+1. **Download**: Grab `SerialDrop-v2.1.0-win64.zip` from [GitHub Releases](https://github.com/jinlin-twin/SerialDrop/releases/latest), unzip on both PCs, and run `SerialDrop.exe`.
+2. **Open Port**: Select each PC's COM port and matching baudrate, then click **Open Port**.
+3. **Pair**: Click **Request Connection** on one PC and click **Accept** on the other.
+4. **Transfer**: Drag and drop files/folders to send, or switch to the **Message Board** tab for live text exchange.
+
+## Build from Source
 
 ```powershell
-# 1. 初始化虚拟环境并运行自动化测试
+# 1. Setup virtual environment & run tests
 .\setup.ps1
 
-# 2. 启动图形界面
+# 2. Run GUI from source
 .\run.ps1
 
-# 3. 打包为免安装 Windows 桌面程序（输出在 dist\SerialDrop\SerialDrop.exe）
+# 3. Build standalone Windows executable & release zip
 .\build.ps1
 ```
