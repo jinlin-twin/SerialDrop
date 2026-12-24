@@ -16,6 +16,7 @@ from PyQt6.QtGui import (
 )
 from PyQt6.QtWidgets import (
     QFrame,
+    QGraphicsDropShadowEffect,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -23,6 +24,15 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+
+
+def apply_card_shadow(widget: QWidget, blur: int = 16, y_offset: int = 2, alpha: int = 12):
+    """Apply a delicate architectural paper-lift shadow to an elevated card."""
+    shadow = QGraphicsDropShadowEffect(widget)
+    shadow.setBlurRadius(blur)
+    shadow.setOffset(0, y_offset)
+    shadow.setColor(QColor(15, 23, 42, alpha))
+    widget.setGraphicsEffect(shadow)
 
 from app.models import PairState
 from app.ui.icons import make_icon, render_file_type_badge, render_icon_pixmap
@@ -169,8 +179,19 @@ class LinkTelemetryCard(QWidget):
         p.setPen(QPen(rim_color, 1.0))
         p.drawRoundedRect(rect, 11.0, 11.0)
 
+        # Ultra-subtle micro-dot hardware oscilloscope grid texture
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(255, 255, 255, 13))
+        gx = 12.0
+        while gx < w - 10.0:
+            gy = 12.0
+            while gy < h - 8.0:
+                p.drawEllipse(QPointF(gx, gy), 0.75, 0.75)
+                gy += 14.0
+            gx += 14.0
+
         # Subtle top specular line
-        p.setPen(QPen(QColor(255, 255, 255, 18), 1.0))
+        p.setPen(QPen(QColor(255, 255, 255, 22), 1.0))
         p.drawLine(QPointF(12, 1.5), QPointF(w - 12, 1.5))
 
         # Status color & title

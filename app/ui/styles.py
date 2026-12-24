@@ -24,14 +24,14 @@ def app_icon() -> QIcon:
 _BASE_QSS = """
 /* ==================== Base Canvas & Typography ==================== */
 QMainWindow, QDialog, QMessageBox {
-    background-color: #F7F9FC;
-    color: #0F172A;
+    background-color: #FAFAFB;
+    color: #111827;
     font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif;
     font-size: 13px;
 }
 
 QWidget#MainStage, QWidget#StagePage {
-    background-color: #F7F9FC;
+    background-color: #FAFAFB;
 }
 
 QScrollArea, QWidget#ScrollContent {
@@ -89,33 +89,35 @@ QMenu::separator {
 
 /* ==================== Sidebar & Top Bar ==================== */
 QFrame#Sidebar {
-    background-color: #F1F5FA;
+    background-color: #F3F4F6;
     border: none;
-    border-right: 1px solid #E2E8F0;
+    border-right: 1px solid #E5E7EB;
 }
 
 QFrame#TopBar {
     background-color: #FFFFFF;
     border: none;
-    border-bottom: 1px solid #E4E9F2;
+    border-bottom: 1px solid #E5E7EB;
 }
 
 QLabel#BrandTitle {
     font-size: 15px;
     font-weight: 700;
-    color: #0F172A;
+    color: #111827;
 }
 
 QLabel#BrandSub {
     font-size: 11px;
-    color: #64748B;
+    color: #6B7280;
 }
 
 QLabel#VersionChip {
-    background-color: #E0ECFF;
+    background-color: #EEF2FF;
     color: #1D4ED8;
+    border: 1px solid #DBEAFE;
     border-radius: 9px;
-    padding: 1px 7px;
+    padding: 0px 7px;
+    font-family: "Consolas", "Segoe UI", sans-serif;
     font-size: 11px;
     font-weight: 700;
 }
@@ -123,7 +125,8 @@ QLabel#VersionChip {
 QLabel#SectionLabel {
     font-size: 11px;
     font-weight: 700;
-    color: #94A3B8;
+    color: #9CA3AF;
+    letter-spacing: 0.8px;
     padding-left: 4px;
 }
 
@@ -168,22 +171,22 @@ QFrame#NavRow {
 }
 
 QFrame#NavRow:hover {
-    background-color: #E7EEF7;
+    background-color: #E8EAEE;
 }
 
 QFrame#NavRow[active="true"] {
     background-color: #FFFFFF;
-    border: 1px solid #DCE5F2;
+    border: 1px solid #E2E6EC;
 }
 
 QLabel#NavText {
-    color: #475569;
+    color: #4B5563;
     font-size: 13px;
     font-weight: 600;
 }
 
 QLabel#NavText[active="true"] {
-    color: #1D4ED8;
+    color: #111827;
     font-weight: 700;
 }
 
@@ -225,37 +228,37 @@ QLabel#NavBadgeAlert {
 /* ==================== Cards & Surfaces ==================== */
 QFrame#Card {
     background-color: #FFFFFF;
-    border: 1px solid #E4E9F2;
+    border: 1px solid #E5E7EB;
     border-radius: 14px;
 }
 
 QFrame#CardHeader {
     background-color: transparent;
     border: none;
-    border-bottom: 1px solid #EEF2F7;
+    border-bottom: 1px solid #F1F3F5;
 }
 
 QFrame#SerialCard {
     background-color: #FFFFFF;
-    border: 1px solid #E2E8F0;
+    border: 1px solid #E5E7EB;
     border-radius: 14px;
 }
 
 QFrame#SubtlePanel {
-    background-color: #F6F8FC;
-    border: 1px solid #E6EBF3;
+    background-color: #F7F8FA;
+    border: 1px solid #E5E7EB;
     border-radius: 11px;
 }
 
 QFrame#AdvPanel {
-    background-color: #F8FAFC;
-    border: 1px solid #E2E8F0;
+    background-color: #F9FAFB;
+    border: 1px solid #E5E7EB;
     border-radius: 10px;
 }
 
 QFrame#GuidanceStrip {
     background-color: #FFFFFF;
-    border: 1px solid #E4E9F2;
+    border: 1px solid #E5E7EB;
     border-radius: 12px;
 }
 
@@ -366,20 +369,21 @@ QLabel#EphemeralChip {
 }
 
 QLabel#PercentLabel {
-    font-size: 18px;
+    font-family: "Segoe UI", "Consolas", sans-serif;
+    font-size: 19px;
     font-weight: 700;
-    color: #2563EB;
+    color: #1D4ED8;
 }
 
 /* ==================== Drop Zone & Queue Items ==================== */
 QFrame#DropZone {
     background-color: #FAFBFD;
-    border: 1.5px dashed #CBD5E1;
+    border: 1.5px dashed #D1D5DB;
     border-radius: 12px;
 }
 
 QFrame#DropZone[paired="true"] {
-    background-color: #F8FBFF;
+    background-color: #F9FBFF;
     border: 1.5px dashed #93C5FD;
 }
 
@@ -443,25 +447,25 @@ QPushButton#QueueRemoveBtn:hover {
 
 /* ==================== Public Message Board ==================== */
 QScrollArea#BoardScroll {
-    background-color: #F4F7FC;
-    border: 1px solid #E4E9F2;
+    background-color: #F5F6F8;
+    border: 1px solid #E5E7EB;
     border-radius: 14px;
 }
 
 QWidget#BoardListContainer {
-    background-color: #F4F7FC;
+    background-color: #F5F6F8;
     border: none;
 }
 
 QFrame#BoardCardLocal {
-    background-color: #EFF6FF;
-    border: 1px solid #C7DDFD;
+    background-color: #F0F5FF;
+    border: 1px solid #D6E4FF;
     border-radius: 12px;
 }
 
 QFrame#BoardCardRemote {
     background-color: #FFFFFF;
-    border: 1px solid #E2E8F0;
+    border: 1px solid #E5E7EB;
     border-radius: 12px;
 }
 
@@ -708,24 +712,24 @@ QPushButton:disabled {
 }
 
 QPushButton#PrimaryButton {
-    background-color: #2563EB;
-    border: 1px solid #1D4ED8;
+    background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #2B62F0, stop:1 #1D4ED8);
+    border: 1px solid #1E40AF;
     color: #FFFFFF;
 }
 
 QPushButton#PrimaryButton:hover {
-    background-color: #1D4ED8;
-    border-color: #1E40AF;
+    background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #2558DF, stop:1 #1E40AF);
+    border-color: #1E3A8A;
 }
 
 QPushButton#PrimaryButton:pressed {
-    background-color: #1E40AF;
+    background-color: #1E3A8A;
 }
 
 QPushButton#PrimaryButton:disabled {
-    background-color: #E2E8F0;
-    border-color: #DCE3EE;
-    color: #94A3B8;
+    background-color: #E5E7EB;
+    border-color: #DDE1E7;
+    color: #9CA3AF;
 }
 
 QPushButton#SoftPrimaryButton {
@@ -746,13 +750,13 @@ QPushButton#SoftPrimaryButton:disabled {
 }
 
 QPushButton#SuccessButton {
-    background-color: #059669;
+    background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #10B981, stop:1 #059669);
     border: 1px solid #047857;
     color: #FFFFFF;
 }
 
 QPushButton#SuccessButton:hover {
-    background-color: #047857;
+    background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #059669, stop:1 #047857);
     border-color: #065F46;
 }
 
@@ -761,9 +765,9 @@ QPushButton#SuccessButton:pressed {
 }
 
 QPushButton#SuccessButton:disabled {
-    background-color: #E2E8F0;
-    border-color: #DCE3EE;
-    color: #94A3B8;
+    background-color: #E5E7EB;
+    border-color: #DDE1E7;
+    color: #9CA3AF;
 }
 
 QPushButton#DangerButton {

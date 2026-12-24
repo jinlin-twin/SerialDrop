@@ -1,4 +1,4 @@
-__version__ = "2.2.0"
+__version__ = "2.2.1"
 APP_NAME = "RS-232 串口快传"
 APP_ID = "SerialDrop"
 GITHUB_REPO = "jinlin-twin/SerialDrop"

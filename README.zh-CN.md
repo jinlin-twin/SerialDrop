@@ -41,7 +41,7 @@
 
 ## 快速使用
 
-1. **下载运行**：在 [GitHub Releases](https://github.com/jinlin-twin/SerialDrop/releases/latest) 下载 `SerialDrop-v2.2.0-win64.zip`，解压到两台电脑后双击 `SerialDrop.exe`。
+1. **下载运行**：在 [GitHub Releases](https://github.com/jinlin-twin/SerialDrop/releases/latest) 下载 `SerialDrop-v2.2.1-win64.zip`，解压到两台电脑后双击 `SerialDrop.exe`。
 2. **打开串口**：两端选择各自 COM 口与相同波特率，点击「打开串口（开启监听）」。
 3. **配对连接**：任一方点击「发起连接请求」，另一台弹窗点击「同意连接」。
 4. **开始互传**：拖放或选择文件/文件夹即可发送，也可在「公共留言板」实时互发文本。

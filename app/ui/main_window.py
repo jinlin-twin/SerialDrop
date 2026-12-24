@@ -5,8 +5,8 @@ import subprocess
 import sys
 import threading
 
-from PyQt6.QtCore import QObject, QSize, Qt, QUrl, pyqtSignal
-from PyQt6.QtGui import QColor, QDesktopServices, QKeySequence, QPixmap, QShortcut
+from PyQt6.QtCore import QObject, QPointF, QSize, Qt, QUrl, pyqtSignal
+from PyQt6.QtGui import QColor, QDesktopServices, QKeySequence, QPainter, QPixmap, QShortcut
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -54,7 +54,7 @@ from app.ui.board_widget import BoardPanel
 from app.ui.dialogs import IncomingFileDialog, PairRequestDialog, UpdateDialog, format_size
 from app.ui.icons import make_icon, render_drop_hero, render_empty_state_art, render_icon_pixmap
 from app.ui.styles import apply_light_theme, app_icon, asset_path
-from app.ui.widgets import LinkTelemetryCard, NavItemWidget, QueueItemWidget
+from app.ui.widgets import LinkTelemetryCard, NavItemWidget, QueueItemWidget, apply_card_shadow
 from app.updater import (
     UpdateCheckResult,
     UpdateStatus,
@@ -147,6 +147,20 @@ class DropZoneFrame(QFrame):
         if paths:
             self.pathsDropped.emit(paths)
             event.acceptProposedAction()
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        p.setPen(Qt.PenStyle.NoPen)
+        over = bool(self.property("dragOver"))
+        p.setBrush(QColor(37, 99, 235, 26) if over else QColor(15, 23, 42, 11))
+        step = 18
+        w, h = self.width(), self.height()
+        for x in range(14, w - 10, step):
+            for y in range(14, h - 10, step):
+                p.drawEllipse(QPointF(x, y), 1.0, 1.0)
+        p.end()
 
 
 class MainWindow(QMainWindow):
@@ -320,6 +334,7 @@ class MainWindow(QMainWindow):
 
         serial_card = QFrame()
         serial_card.setObjectName("SerialCard")
+        apply_card_shadow(serial_card, blur=14, y_offset=2, alpha=10)
         sc_layout = QVBoxLayout(serial_card)
         sc_layout.setContentsMargins(13, 13, 13, 13)
         sc_layout.setSpacing(10)
@@ -618,6 +633,7 @@ class MainWindow(QMainWindow):
         # 2. Hero Drop Zone & Send Queue Card
         queue_card = QFrame()
         queue_card.setObjectName("Card")
+        apply_card_shadow(queue_card, blur=16, y_offset=2, alpha=10)
         qc_layout = QVBoxLayout(queue_card)
         qc_layout.setContentsMargins(14, 14, 14, 14)
         qc_layout.setSpacing(0)
@@ -746,6 +762,7 @@ class MainWindow(QMainWindow):
         # 3. Live Transfer Telemetry Card
         prog_card = QFrame()
         prog_card.setObjectName("Card")
+        apply_card_shadow(prog_card, blur=14, y_offset=2, alpha=10)
         prog_layout = QVBoxLayout(prog_card)
         prog_layout.setContentsMargins(16, 13, 16, 13)
         prog_layout.setSpacing(8)

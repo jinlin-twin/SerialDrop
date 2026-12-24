@@ -41,7 +41,7 @@ Connect two Windows PCs using two USB-to-RS232 adapters joined by a **Null-Modem
 
 ## Quick Start
 
-1. **Download**: Grab `SerialDrop-v2.2.0-win64.zip` from [GitHub Releases](https://github.com/jinlin-twin/SerialDrop/releases/latest), unzip on both PCs, and run `SerialDrop.exe`.
+1. **Download**: Grab `SerialDrop-v2.2.1-win64.zip` from [GitHub Releases](https://github.com/jinlin-twin/SerialDrop/releases/latest), unzip on both PCs, and run `SerialDrop.exe`.
 2. **Open Port**: Select each PC's COM port and matching baudrate, then click **Open Port**.
 3. **Pair**: Click **Request Connection** on one PC and click **Accept** on the other.
 4. **Transfer**: Drag and drop files/folders to send, or switch to the **Message Board** tab for live text exchange.
