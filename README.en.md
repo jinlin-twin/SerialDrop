@@ -17,8 +17,6 @@
 
 SerialDrop is a lightweight, offline Windows desktop tool for **air-gapped or dual-PC file sharing over RS-232 / USB-to-Serial cables** — no network, Wi-Fi, or USB flash drive required. Built on top of [`HC08FileTransfer`](https://github.com/shuowang0217/HC08FileTransfer) with Bluetooth BLE limits removed and redesigned for high-speed RS-232 reliability.
 
-![SerialDrop UI Preview](docs/preview.png)
-
 ## Features
 
 - **Bluetooth-like Pairing**: Open COM port to listen, send a 1-click connection request, accept/reject on the peer PC, with live keepalive and hot-unplug detection.

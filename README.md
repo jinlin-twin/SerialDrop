@@ -17,8 +17,6 @@
 
 无需网络、Wi-Fi 或 U 盘，仅通过两根 USB 转 RS-232 串口线即可在两台 Windows 电脑之间高速、可靠地互传文件与文本。基于开源项目 [`HC08FileTransfer`](https://github.com/shuowang0217/HC08FileTransfer) 深度重构，移除蓝牙限速并采用现代双栏 PyQt6 界面。
 
-![SerialDrop 界面预览](docs/preview.png)
-
 ## 核心特性
 
 - **类蓝牙配对体验**：打开串口进入待命监听，任一方发起连接请求，对端弹窗一键同意/拒绝，支持实时心跳保活与 USB 拔线检测。
